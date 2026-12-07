@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tempo du jour</title>
+<meta name="theme-color" content="#f2f3f5">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23d61f2c'/></svg>">
+<style>
+  :root{
+    --bg:#f2f3f5; --card:#fff; --ink:#15171a; --muted:#6b7280; --line:#e5e7eb;
+    --rouge:#d61f2c; --rouge-d:#a5121d; --blanc:#ffffff; --bleu:#1769d1; --bleu-d:#0f4fa3;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased}
+  main{max-width:680px;margin:0 auto;padding:18px 14px 40px}
+  h2{font-size:19px;margin:26px 2px 12px;letter-spacing:-.01em}
+  .lead{margin:4px 2px 16px;color:#374151}
+  .lead b{font-weight:700}
+
+  /* Bandeau "maintenant" */
+  .now{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:var(--radius);
+    padding:12px 14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+  .now .t{font-weight:600}
+  .now .p{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  /* Cartes jour */
+  .days{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){.days{grid-template-columns:1fr}}
+  .day{position:relative;overflow:hidden;border-radius:var(--radius);padding:14px;color:#fff;min-height:170px;
+    box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .day.rouge{background:linear-gradient(135deg,#e0303c,var(--rouge-d))}
+  .day.bleu{background:linear-gradient(135deg,#2a7de0,var(--bleu-d))}
+  .day.blanc{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .day.inconnu{background:repeating-linear-gradient(135deg,#e9ebee 0 10px,#f4f5f7 10px 20px);color:var(--ink)}
+  .day .when{font-size:13px;font-weight:600;opacity:.9;display:flex;gap:6px;align-items:center}
+  .day .col{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 2px}
+  .day .sub{font-size:13px;opacity:.85}
+  .day .prices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .price{background:rgba(0,0,0,.16);border-radius:12px;padding:8px 10px}
+  .day.blanc .price,.day.inconnu .price{background:#f3f4f6}
+  .price b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .price span{font-size:12px;opacity:.85}
+  .day .mark{position:absolute;right:-18px;top:-18px;width:96px;height:96px;border-radius:24px;
+    background:rgba(255,255,255,.12);transform:rotate(18deg)}
+  .day.blanc .mark,.day.inconnu .mark{background:rgba(0,0,0,.04)}
+
+  /* Compteurs */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .cnt .lbl{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .cnt .val{font-size:28px;font-weight:800;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+  .cnt .val small{font-size:15px;color:var(--muted);font-weight:500}
+  .bar{height:5px;background:#e5e7eb;border-radius:9px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:9px}
+  .cnt .until{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* Calendrier */
+  .cal{max-width:340px;margin:14px auto 0}
+  .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal-h b{font-size:16px}
+  .cal-h button{border:0;background:#f3f4f6;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--ink)}
+  .cal-h button:disabled{opacity:.3;cursor:default}
+  .cal-s{font-size:12px;color:var(--muted);text-align:center;margin-bottom:8px}
+  .cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+  .cal-g .wd{font-size:11px;font-weight:700;color:var(--muted)}
+  .c{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;
+    border:1.5px solid #d1d5db;font-variant-numeric:tabular-nums}
+  .c.rouge{background:var(--rouge);border-color:var(--rouge);color:#fff}
+  .c.bleu{background:var(--bleu);border-color:var(--bleu);color:#fff}
+  .c.blanc{background:#fff;border-color:#9ca3af}
+  .c.fut{border-style:dashed;color:#6b7280}
+  .c.today{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+
+  /* Usages */
+  .tip{display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+  .tip .ic{flex:none;width:28px;height:28px;border-radius:50%;background:#eef2ff;display:flex;align-items:center;justify-content:center}
+  .use{padding:12px}
+  .use .n{font-weight:700}
+  .use .d{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .use .pp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .use .pp div{border-radius:10px;padding:7px 9px;font-size:12px;color:#374151}
+  .use .pp b{display:block;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  @media (max-width:520px){#uses{grid-template-columns:1fr}}
+  .use .hp{background:#fde8ea}.use .hp b{color:var(--rouge-d)}
+  .use .hc{border:1px solid #f3b4ba}
+  .use .hp.calm{background:#e8f0fc}.use .hp.calm b{color:var(--bleu-d)}
+  .use .hc.calm{border-color:#b8cff2}
+
+  /* Tableau des prix */
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:9px 6px;text-align:right;border-bottom:1px solid var(--line);font-size:14px}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  tr.on td{font-weight:800}
+
+  .foot{font-size:12px;color:var(--muted);margin-top:22px;text-align:center}
+  .err{background:#fff3cd;border-radius:12px;padding:12px;margin-bottom:12px;display:none}
+  .sk{opacity:.45}
+</style>
+</head>
+<body>
+<main>
+  <div class="err" id="err">Impossible de charger les couleurs Tempo pour le moment. Réessaie dans un instant.</div>
+
+  <p class="lead" id="lead">Chargement…</p>
+
+  <div class="now" id="now"><span class="dot"></span><span class="t">…</span><span class="p"></span></div>
+
+  <div class="days" id="days"></div>
+
+  <h2 id="saison-t">Saison</h2>
+  <div class="grid2" id="cnt"></div>
+
+  <div class="card cal">
+    <div class="cal-h"><button id="prev" aria-label="Mois précédent">‹</button><b id="cal-m"></b><button id="next" aria-label="Mois suivant">›</button></div>
+    <div class="cal-s" id="cal-s"></div>
+    <div class="cal-g" id="cal-g"></div>
+  </div>
+
+  <h2>Ce que coûtent tes usages</h2>
+  <div class="tip" id="tip"><span class="ic">⏰</span><span></span></div>
+  <div class="grid2" id="uses"></div>
+
+  <h2>Tous les prix Tempo</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Couleur</th><th>Heures pleines<br>6h – 22h</th><th>Heures creuses<br>22h – 6h</th></tr></thead>
+      <tbody id="tab"></tbody>
+    </table>
+  </div>
+
+  <p class="foot" id="foot">Couleurs : RTE, via Jour Tempo · Prix TTC du kWh, option Tempo EDF, barème du 1<sup>er</sup> août 2026</p>
+</main>
+
+<script>
+const PRIX = { // €/kWh TTC, barème 1er août 2026
+  bleu:  {hp:0.1654, hc:0.1356},
+  blanc: {hp:0.1921, hc:0.1536},
+  rouge: {hp:0.7295, hc:0.1615},
+};
+const USAGES = [
+  {n:"Lave-linge", d:"cycle coton 40 °C · 0,7 kWh", kwh:0.7},
+  {n:"Lave-vaisselle", d:"programme éco · 1 kWh", kwh:1},
+  {n:"Sèche-linge", d:"cycle moyen · 1,4 kWh", kwh:1.4},
+  {n:"Voiture électrique", d:"recharge pour 100 km · 18,6 kWh", kwh:18.6},
+];
+const NOM = {bleu:"Bleu", blanc:"Blanc", rouge:"Rouge", inconnu:"Pas encore annoncé"};
+const HEX = {bleu:"#1769d1", blanc:"#fff", rouge:"#d61f2c", inconnu:"#d1d5db"};
+const JOURS = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+
+const $ = id => document.getElementById(id);
+const eur = (v, d=4) => v.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}) + " €";
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const parse = iso => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
+const iso = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+const jourFr = isoS => { const d = parse(isoS); return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`; };
+
+function parisNow(){
+  const p = new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})
+    .formatToParts(new Date()).reduce((a,x)=>(a[x.type]=x.value,a),{});
+  return {date:`${p.year}-${p.month}-${p.day}`, h:+p.hour, m:+p.minute};
+}
+
+let DATA, calMonth;
+const FOOT = document.getElementById("foot").innerHTML;
+
+async function load(){
+  try{
+    const r = await fetch("https://jourtempo.fr/api/v1/tempo.json",{cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    DATA = await r.json();
+    render();
+  }catch(e){
+    $("err").style.display="block"; $("lead").textContent="";
+  }
+}
+
+function colorOf(isoS){
+  if(DATA.aujourdhui?.date===isoS) return DATA.aujourdhui.code;
+  if(DATA.demain?.date===isoS) return DATA.demain.code;
+  return DATA.calendrier?.[isoS] || "inconnu";
+}
+
+function render(){
+  const P = parisNow();
+  const auj = DATA.aujourdhui, dem = DATA.demain;
+  const cAuj = auj.code, cDem = dem.code;
+
+  // Jour Tempo en cours : avant 6h, c'est encore la journée Tempo de la veille
+  let jourCourant = P.date, hp = P.h >= 6 && P.h < 22;
+  if(P.h < 6){ const d = parse(P.date); d.setDate(d.getDate()-1); jourCourant = iso(d); }
+  const cCour = colorOf(jourCourant);
+
+  // Phrase d'intro : on met en avant le prochain jour notable
+  const focus = (cDem==="rouge"||cDem==="blanc") ? dem : auj;
+  const fc = focus.code;
+  if(PRIX[fc]){
+    const ratio = (PRIX[fc].hp / PRIX.bleu.hp).toLocaleString("fr-FR",{maximumFractionDigits:1});
+    $("lead").innerHTML = `Le <b>${jourFr(focus.date)}</b> est un jour <b>${NOM[fc].toLowerCase()}</b>. De 6 h à 22 h, le kWh coûte <b>${eur(PRIX[fc].hp)}</b>` +
+      (fc==="bleu" ? `, le tarif le plus bas.` : `, soit ${ratio} fois le prix d'un jour bleu.`);
+  } else {
+    $("lead").innerHTML = `La couleur de demain n'est pas encore annoncée (vers 10 h 30).`;
+  }
+
+  // Bandeau maintenant
+  const now = $("now");
+  if(PRIX[cCour]){
+    const v = hp ? PRIX[cCour].hp : PRIX[cCour].hc;
+    now.querySelector(".dot").style.background = HEX[cCour];
+    now.querySelector(".t").textContent = `Maintenant : ${hp ? "heures pleines" : "heures creuses"} · jour ${NOM[cCour].toLowerCase()}`;
+    now.querySelector(".p").textContent = eur(v) + "/kWh";
+  } else now.style.display = "none";
+
+  // Cartes
+  const card = (j, label) => {
+    const c = j.code in PRIX ? j.code : "inconnu";
+    const pr = PRIX[c];
+    const sub = c==="inconnu" ? "Annonce vers 10 h 30" : (label==="Demain" ? "Annoncé par RTE" : "Heures creuses de 22 h à 6 h");
+    return `<div class="day ${c}"><div class="mark"></div>
+      <div class="when">📅 ${label} · ${cap(jourFr(j.date))}</div>
+      <div class="col">${c==="inconnu" ? "À venir" : "Jour " + NOM[c].toLowerCase()}</div>
+      <div class="sub">${sub}</div>
+      <div class="prices">
+        <div class="price"><b>${pr ? eur(pr.hp) : "–"}</b><span>heures pleines</span></div>
+        <div class="price"><b>${pr ? eur(pr.hc) : "–"}</b><span>heures creuses</span></div>
+      </div></div>`;
+  };
+  $("days").innerHTML = card(auj,"Aujourd'hui") + card(dem,"Demain");
+
+  // Compteurs saison
+  const s = DATA.saison, k = s.compteurs;
+  $("saison-t").textContent = `Saison ${s.periode}`;
+  const box = (c, lbl, until) => {
+    const q = k[c].quota, r = k[c].restants;
+    return `<div class="card cnt"><div class="lbl"><span class="dot" style="width:9px;height:9px;background:${HEX[c]};${c==="blanc"?"border:1px solid #9ca3af":""}"></span>${lbl}</div>
+      <div class="val">${r} <small>/ ${q}</small></div>
+      <div class="bar"><i style="width:${(r/q*100).toFixed(1)}%;background:${c==="rouge"?"var(--rouge)":"#6b7280"}"></i></div>
+      <div class="until">${until}</div></div>`;
+  };
+  const finRouge = `31 mars ${s.fin.slice(0,4)}`, finSaison = `31 août ${s.fin.slice(0,4)}`;
+  $("cnt").innerHTML = box("rouge","Rouges restants",`Jusqu'au ${finRouge}`) + box("blanc","Blancs restants",`Jusqu'au ${finSaison}`);
+
+  // Calendrier
+  calMonth = calMonth || parse(P.date);
+  drawCal(P.date);
+
+  // Usages : jour cher = demain s'il est rouge/blanc, sinon aujourd'hui
+  const cher = (cDem==="rouge"||cDem==="blanc") ? dem : auj;
+  const cc = PRIX[cher.code] ? cher.code : "bleu";
+  const veille = (cher===dem) ? auj : null;
+  const hcRef = veille ? PRIX[veille.code]?.hc ?? PRIX[cc].hc : PRIX[cc].hc;
+  const hcLbl = veille ? `${JOURS[parse(veille.date).getDay()]} après 22 h` : `après 22 h`;
+  const hpLbl = `${JOURS[parse(cher.date).getDay()]}, de 6 h à 22 h`;
+  const calm = cc==="bleu" ? " calm" : "";
+  $("tip").querySelector("span:last-child").innerHTML = cc==="bleu"
+    ? `<b>Jour bleu</b> : tarif bas toute la journée, rien à décaler.`
+    : `<b>Le ${jourFr(cher.date)} est ${NOM[cc].toLowerCase()}</b> : lance tes appareils ${veille ? "le " + jourFr(veille.date) + " après 22 h" : "après 22 h"}, au prix des heures creuses.`;
+  $("uses").innerHTML = USAGES.map(u => `<div class="card use"><div class="n">${u.n}</div><div class="d">${u.d}</div>
+    <div class="pp"><div class="hp${calm}"><b>${eur(u.kwh*PRIX[cc].hp,2)}</b>${hpLbl}</div>
+    <div class="hc${calm}"><b>${eur(u.kwh*hcRef,2)}</b>${hcLbl}</div></div></div>`).join("");
+
+  // Tableau
+  $("tab").innerHTML = ["bleu","blanc","rouge"].map(c => `<tr class="${c===cCour?"on":""}"><td><span class="dot" style="display:inline-block;width:9px;height:9px;margin-right:6px;background:${HEX[c]};${c==="blanc"?"border:1px solid #9ca3af":""}"></span>${NOM[c]}</td><td>${eur(PRIX[c].hp)}</td><td>${eur(PRIX[c].hc)}</td></tr>`).join("");
+
+  $("foot").innerHTML = FOOT;
+  if(DATA.collecte_le){
+    const d = new Date(DATA.collecte_le);
+    $("foot").innerHTML += `<br>Mis à jour le ${d.toLocaleString("fr-FR",{timeZone:"Europe/Paris",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}`;
+  }
+}
+
+function drawCal(todayIso){
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $("cal-m").textContent = `${cap(MOIS[m])} ${y}`;
+  const first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate();
+  const off = (first.getDay()+6)%7; // lundi = 0
+  let html = ["LU","MA","ME","JE","VE","SA","DI"].map(d=>`<div class="wd">${d}</div>`).join("");
+  html += "<div></div>".repeat(off);
+  let nR=0, nB=0;
+  for(let d=1; d<=days; d++){
+    const k = iso(new Date(y,m,d)), c = colorOf(k);
+    if(c==="rouge") nR++; if(c==="blanc") nB++;
+    html += `<div class="c ${c==="inconnu"?"fut":c} ${k===todayIso?"today":""}">${d}</div>`;
+  }
+  $("cal-g").innerHTML = html;
+  $("cal-s").textContent = `${nR} rouge${nR>1?"s":""}, ${nB} blanc${nB>1?"s":""} ce mois-ci`;
+  const deb = parse(DATA.saison.debut), fin = parse(DATA.saison.fin);
+  $("prev").disabled = new Date(y, m, 0) < deb;
+  $("next").disabled = new Date(y, m+1, 1) > fin;
+}
+$("prev").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()-1, 1); drawCal(parisNow().date); };
+$("next").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+1, 1); drawCal(parisNow().date); };
+
+load();
+document.addEventListener("visibilitychange", () => { if(!document.hidden) load(); });
+</script>
+</body>
+</html>
