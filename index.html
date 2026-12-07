@@ -97,6 +97,25 @@
   th{font-size:12px;color:var(--muted);font-weight:600}
   tr.on td{font-weight:800}
 
+
+  /* Prévisions */
+  .fc{padding:4px 14px}
+  .fc-row{display:grid;grid-template-columns:62px 22px 1fr 52px;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .fc-row:last-child{border-bottom:0}
+  .fc-d{font-weight:700;font-size:14px}
+  .fc-d small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+  .fc-c{width:20px;height:20px;border-radius:50%;border:1.5px solid transparent}
+  .fc-c.bleu{background:var(--bleu)}.fc-c.rouge{background:var(--rouge)}.fc-c.blanc{background:#fff;border-color:#9ca3af}
+  .fc-l{font-size:14px}
+  .fc-l b{font-weight:700}
+  .fc-l .tag{font-size:11px;font-weight:700;color:#065f46;background:#d1fae5;border-radius:6px;padding:1px 6px;margin-left:6px}
+  .fc-bar{display:flex;height:5px;border-radius:9px;overflow:hidden;margin-top:6px;background:#eee}
+  .fc-bar i{display:block;height:100%}
+  .fc-p{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+  .note{font-size:12px;color:var(--muted);margin:8px 2px 0}
+  .c.p-bleu{border-color:#7aa7e6;color:#1d4f9a;background:#eaf1fc}
+  .c.p-blanc{border-color:#9ca3af;background:#fff}
+  .c.p-rouge{border-color:#ef8a92;color:#a5121d;background:#fdecee}
   .foot{font-size:12px;color:var(--muted);margin-top:22px;text-align:center}
   .err{background:#fff3cd;border-radius:12px;padding:12px;margin-bottom:12px;display:none}
   .sk{opacity:.45}
@@ -111,6 +130,10 @@
   <div class="now" id="now"><span class="dot"></span><span class="t">…</span><span class="p"></span></div>
 
   <div class="days" id="days"></div>
+
+  <h2>Prévisions 7 jours</h2>
+  <div class="card fc" id="fc"><div class="fc-row"><span class="fc-d">…</span></div></div>
+  <p class="note">Estimations de calendrier-tempo.fr (modèle météo et consommation), pas les couleurs officielles. Plus le jour est loin, moins c'est fiable.</p>
 
   <h2 id="saison-t">Saison</h2>
   <div class="grid2" id="cnt"></div>
@@ -175,6 +198,7 @@ async function load(){
     if(!r.ok) throw new Error(r.status);
     DATA = await r.json();
     render();
+    if(Object.keys(PRED).length) drawPred();
   }catch(e){
     $("err").style.display="block"; $("lead").textContent="";
   }
@@ -285,10 +309,11 @@ function drawCal(todayIso){
   for(let d=1; d<=days; d++){
     const k = iso(new Date(y,m,d)), c = colorOf(k);
     if(c==="rouge") nR++; if(c==="blanc") nB++;
-    html += `<div class="c ${c==="inconnu"?"fut":c} ${k===todayIso?"today":""}">${d}</div>`;
+    const pc = c==="inconnu" && PRED[k] ? String(PRED[k].couleur_predite||"").toLowerCase() : "";
+    html += `<div class="c ${c==="inconnu"?"fut":c} ${pc in PRIX ? "p-"+pc : ""} ${k===todayIso?"today":""}">${d}</div>`;
   }
   $("cal-g").innerHTML = html;
-  $("cal-s").textContent = `${nR} rouge${nR>1?"s":""}, ${nB} blanc${nB>1?"s":""} ce mois-ci`;
+  $("cal-s").textContent = `${nR} rouge${nR>1?"s":""}, ${nB} blanc${nB>1?"s":""} ce mois-ci` + (Object.keys(PRED).length ? " · pointillés teintés = prévision" : "");
   const deb = parse(DATA.saison.debut), fin = parse(DATA.saison.fin);
   $("prev").disabled = new Date(y, m, 0) < deb;
   $("next").disabled = new Date(y, m+1, 1) > fin;
@@ -296,8 +321,55 @@ function drawCal(todayIso){
 $("prev").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()-1, 1); drawCal(parisNow().date); };
 $("next").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+1, 1); drawCal(parisNow().date); };
 
+// ---------- Prévisions (calendrier-tempo.fr) ----------
+let PRED = {};
+const JC = ["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
+const MC = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+async function loadPred(){
+  let j = null;
+  try{
+    const c = JSON.parse(localStorage.getItem("tempo_pred") || "null");
+    if(c && Date.now() - c.t < 30*60*1000) j = c.j;
+  }catch(e){}
+  if(!j){
+    try{
+      const r = await fetch("https://www.calendrier-tempo.fr/api/predictions");
+      if(!r.ok) throw new Error(r.status);
+      j = await r.json();
+      try{ localStorage.setItem("tempo_pred", JSON.stringify({t:Date.now(), j})); }catch(e){}
+    }catch(e){ $("fc").innerHTML = `<div class="fc-row"><span class="fc-l">Prévisions indisponibles pour le moment.</span></div>`; return; }
+  }
+  PRED = {};
+  (j.predictions||[]).forEach(p => PRED[p.date] = p);
+  drawPred();
+  if(DATA) drawCal(parisNow().date);
+}
+function drawPred(){
+  const today = parse(parisNow().date), rows = [];
+  for(let i=1;i<=7;i++){
+    const d = new Date(today); d.setDate(d.getDate()+i);
+    const k = iso(d), p = PRED[k];
+    const off = DATA && (DATA.demain?.date===k) && (DATA.demain.code in PRIX) ? DATA.demain.code : null;
+    if(!p && !off) continue;
+    const c = off || String(p.couleur_predite||"").toLowerCase();
+    if(!(c in PRIX)) continue;
+    const pb = off ? {bleu:+(c==="bleu"),blanc:+(c==="blanc"),rouge:+(c==="rouge")}
+                   : {bleu:p.probabilite_bleu||0, blanc:p.probabilite_blanc||0, rouge:p.probabilite_rouge||0};
+    const pct = Math.round(pb[c]*100);
+    const conf = off || p.confirmed;
+    rows.push(`<div class="fc-row">
+      <span class="fc-d">${JC[d.getDay()]} ${d.getDate()}<small>${MC[d.getMonth()]}</small></span>
+      <span class="fc-c ${c}"></span>
+      <span class="fc-l"><b>${NOM[c]}</b>${conf?'<span class="tag">Officiel</span>':''}
+        <span class="fc-bar"><i style="width:${pb.bleu*100}%;background:var(--bleu)"></i><i style="width:${pb.blanc*100}%;background:#c7ccd4"></i><i style="width:${pb.rouge*100}%;background:var(--rouge)"></i></span></span>
+      <span class="fc-p">${pct} %</span></div>`);
+  }
+  $("fc").innerHTML = rows.join("") || `<div class="fc-row"><span class="fc-l">Pas de prévision disponible.</span></div>`;
+}
+loadPred();
+
 load();
-document.addEventListener("visibilitychange", () => { if(!document.hidden) load(); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ load(); loadPred(); } });
 </script>
 </body>
 </html>
